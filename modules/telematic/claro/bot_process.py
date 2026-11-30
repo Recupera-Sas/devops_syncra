@@ -4,7 +4,7 @@ from datetime import datetime
 from pyspark.sql.window import Window
 from pyspark.sql import SparkSession, SQLContext
 from pyspark.sql.types import StringType
-from pyspark.sql.functions import col, concat, lit, upper, regexp_replace, concat_ws, to_date, split, size
+from pyspark.sql.functions import col, concat, lit, upper, regexp_replace, concat_ws, to_date, split, size, trim
 from pyspark.sql.functions import expr, when, row_number, collect_list, length, datediff, current_date, date_format
 from web.pyspark_session import get_spark_session
 from web.save_files import save_to_csv
@@ -523,8 +523,17 @@ def IAGENServiceBots(RDD, Type_Proccess):  # Nueva función para IAGEN Servicebo
     RDD = RDD.dropDuplicates(["Cruce_Cuentas"])
     
     # Crear las columnas según la estructura solicitada
-    RDD = RDD.withColumn("param_identification_concat", concat(col("cuenta"), col("marca")))
-    RDD = RDD.withColumn("param_full_name", col("nombrecompleto"))
+    RDD = RDD.withColumn(
+        "param_identification_concat",
+        when(
+            col("cuenta").contains("-"),
+            concat(split(col("cuenta"), "-")[0], lit("-"))
+        ).otherwise(col("cuenta"))
+    )
+    RDD = RDD.withColumn(
+        "param_full_name",
+        split(trim(col("nombrecompleto")), " ")[0]
+    )
     RDD = RDD.withColumn("param_company", lit("Claro"))
     RDD = RDD.withColumn("param_product", 
         when(col("origen") == "BSCS", "Postpago")
@@ -533,7 +542,8 @@ def IAGENServiceBots(RDD, Type_Proccess):  # Nueva función para IAGEN Servicebo
         .when(col("origen") == "SGA", "Negocios")
         .otherwise(col("origen"))
     )
-    RDD = RDD.withColumn("param_category", col("plan"))
+    RDD = RDD.withColumn("param_category", col("param_company"))
+    RDD = RDD.withColumn("param_category_1", col("param_company"))
     RDD = RDD.withColumn("param_balance", col("VALOR_PAGO"))
     RDD = RDD.withColumn("param_minimum_payment", col("VALOR_PAGO"))
     RDD = RDD.withColumn("to_phone", col("Dato_Contacto"))
@@ -544,15 +554,17 @@ def IAGENServiceBots(RDD, Type_Proccess):  # Nueva función para IAGEN Servicebo
     
     # Seleccionar solo las columnas necesarias en el orden correcto
     RDD = RDD.select(
-        "param_identification_concat",
+        "to_phone",
         "param_full_name",
         "param_company",
         "param_product",
-        "param_category",
         "param_balance",
+        "param_category_1",
         "param_minimum_payment",
-        "to_phone",
-        "param_text_one"
+        "param_text_one",
+        "param_category",
+        "param_identification_concat",
+            
     )
     
     RDD = RDD.sort(col("param_full_name"))
