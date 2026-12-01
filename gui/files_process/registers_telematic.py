@@ -33,7 +33,7 @@ COLUMNS_IVR_SAEM_2 = [
     '% ejecutados', 'repasos asignados', 'sin respuesta', 'registros',
     'repasos ejecutados', 'colgados', 'tipo de campaña', 'estado', 'audio',
     'última llamada', 'ejecutados', 'créditos', 'fecha de creación',
-    'fecha de inicio', 'pendientes', 'usuario', '\ufeffid', 'satisfactorios',
+    'fecha de inicio', 'pendientes', 'usuario', 'id', 'satisfactorios',
     'id usuario', 'archivo'
 ]
 
