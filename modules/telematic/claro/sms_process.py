@@ -66,6 +66,10 @@ def Renamed_Column(Data_Frame):
     Data_Frame = Data_Frame.withColumnRenamed("marca", "Edad_Mora")
     Data_Frame = Data_Frame.withColumnRenamed("origen", "CRM")
     Data_Frame = Data_Frame.withColumnRenamed("Mod_init_cta", "Saldo_Asignado")
+    Data_Frame = Data_Frame.withColumn(
+        "Saldo_Asignado",
+        regexp_replace(col("Saldo_Asignado"), r"\.00$", "")
+    )
     Data_Frame = Data_Frame.withColumnRenamed("nombrecompleto", "Nombre_Completo")
     Data_Frame = Data_Frame.withColumnRenamed("referencia", "Referencia")
     Data_Frame = Data_Frame.withColumnRenamed("Fecha_Hoy", "Fecha_Envio")
@@ -165,22 +169,19 @@ def SMS_Proccess (Data_Frame, Wallet_Brand, output_directory, Type_Proccess, Par
                 .when((col("Mod_init_cta") <= 2000000), lit("9 Entre 1 a 2 millones")) \
                 .otherwise(lit("9.1 Mayor a 2 millones")))
 
-    Data_ = Data_.withColumn(
-        "Mod_init_cta", 
-        when((col("descuento") == "0%") | (col("descuento").isNull()) | (col("descuento") == "N/A"), col("Mod_init_cta"))
-        .otherwise(col("Mod_init_cta") * (1 - col("descuento") / 100)))
-
     Data_ = Data_.withColumn("cuenta", col("cuenta").cast("string"))
-    Data_ = Data_.withColumn(f"{Price_Col}", col(f"{Price_Col}").cast("double").cast("int"))
     for col_name, data_type in Data_.dtypes:
         if data_type == "double":
             Data_ = Data_.withColumn(col_name, col(col_name).cast(StringType()))
 
-    Data_ = Data_.withColumn("Form_Moneda", 
-                            regexp_replace(
-                                concat(lit("$ "), format_number(col(Price_Col), 0)), 
-                                ",", "."
-                            ).cast("string"))
+    Data_ = Data_.withColumn(
+        "Form_Moneda",
+        regexp_replace(
+            concat(lit("$"), format_number(col("valor_descuento").cast("double"), 0)),
+            ",",
+            "."
+        ).cast("string")
+    )
     
     Data_ = Data_.withColumn("Hora_Envio", lit(now.strftime("%H")))
     Data_ = Data_.withColumn("Hora_Real", lit(now.strftime("%H:%M")))
