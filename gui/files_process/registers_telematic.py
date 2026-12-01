@@ -12,11 +12,14 @@ COLUMNS_SMS_SAEM = [
     "ejecución", "progresivo", "periodo", "tolva", "estado_atr", "rango_validacion"
 ]
 
-COLUMNS_SMS_SAEM_2 = ['respuesta doble via', 'fecha de creacion', 'enviados', 'registros', 
-    'total', 'fecha de finalización', 'codigo estado', 'doble via', 'id', 'flash', 'créditos', 
-    'estado', 'aperuras landing', 'bulk', 'nombre de la campaña', 'tipo de campaña', 'tipo servicio', 
-    'codigo servicio', 'errados', 'id usuario', 'progresivo', 'fecha de inicio', 'periodo', 
-    'nombre de usuario', 'país'
+COLUMNS_SMS_SAEM_2 = [
+    'id', 'nombre de la campaña', 'código servicio', 'bulk', 'periodo',
+    'código estado', 'fecha de creación', 'fecha de inicio',
+    'fecha de finalización', 'registros', 'enviados', 'total',
+    'nombre de usuario', 'créditos', 'aperturas landing',
+    'respuesta doble vía', 'país', 'tipo servicio', 'id usuario',
+    'estado', 'tipo de campaña', 'errados', 'flash', 'doble vía',
+    'progresivo'
 ]
 
 COLUMNS_IVR_SAEM = ['estado', 'nombre_campana', 'id', 'registros', 'tipo_campana', 'ejecutados_pct', 
@@ -82,7 +85,7 @@ COLUMNS_WISEBOT_AGREEMENT = COLUMNS_WISEBOT_BASE + ["id base", "fecha_acuerdo", 
 COLUMNS_WISEBOT_TITULAR = COLUMNS_WISEBOT_BASE + ["marca"]
 
 def normalize_columns(columns):
-    return [str(col).strip().lower() for col in columns]
+    return [str(col).strip().lstrip('\ufeff').strip().lower() for col in columns]
 
 def classify_excel_file(file_path):
     file_extension = os.path.splitext(file_path)[1].lower()
