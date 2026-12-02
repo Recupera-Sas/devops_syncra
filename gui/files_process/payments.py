@@ -270,25 +270,25 @@ def unify_payments(input_folder, output_folder):
         final_df['valor'] = final_df['valor'].fillna(0).astype(int).astype(str)
         final_df = final_df[final_df['valor'].astype(int) > 0.01]
         
-        current_date_str = datetime.now().strftime('%Y-%m-1')
+        # current_date_str = datetime.now().strftime('%Y-%m-1')
 
-        filtered_df = final_df[final_df['fecha'].dt.strftime('%Y-%m-%d') >= current_date_str]
+        # filtered_df = final_df[final_df['fecha'].dt.strftime('%Y-%m-%d') >= current_date_str]
         
-        current_date = datetime.now()
-        current_month = current_date.month
-        current_year = current_date.year
+        # current_date = datetime.now()
+        # current_month = current_date.month
+        # current_year = current_date.year
         
-        filtered_df = final_df[(final_df['fecha'].dt.year > current_year) | 
-                        ((final_df['fecha'].dt.year == current_year) & 
-                         (final_df['fecha'].dt.month >= current_month))]
+        # filtered_df = final_df[(final_df['fecha'].dt.year > current_year) | 
+        #                 ((final_df['fecha'].dt.year == current_year) & 
+        #                  (final_df['fecha'].dt.month >= current_month))]
         
-        filtered_df[['identificacion', 'obligacion', 'fecha', 'valor', 'asesor']].to_csv(output_path, index=False, sep=';')
+        final_df[['identificacion', 'obligacion', 'fecha', 'valor', 'asesor']].to_csv(output_path, index=False, sep=';')
         
         details_df = details_df.drop_duplicates(subset=['obligacion', 'fecha', 'valor_decimal', 'origen'])
         details_df = details_df.sort_values(by='fecha')
         save_large_csv_chunks(details_df, output_path_details)
         
-        print(f"✅ Data saved to {output_path} with {len(filtered_df)} records.")
+        print(f"✅ Data saved to {output_path} with {len(final_df)} records.")
         print(f"✅ Data saved to {output_path_details} with {len(details_df)} records.")
         
     except Exception as e:
