@@ -57,6 +57,8 @@ COLUMNS_WISEBOT_BASE_2 = ["campaña", "fecha_llamada", "rut", "telefono", "estad
 COLUMNS_WISEBOT_BENEFITS = COLUMNS_WISEBOT_BASE + ["nombre", "apellido", "desea_beneficios"]
 COLUMNS_WISEBOT_AGREEMENT = COLUMNS_WISEBOT_BASE + ["id base", "fecha_acuerdo", "fecha_plazo"]
 COLUMNS_WISEBOT_TITULAR = COLUMNS_WISEBOT_BASE + ["marca"]
+COLUMNS_SMS_API = ["id", "fecha de creación", "tipo servicio", "estado", "registros", "enviados", "errados", "total", 
+                   "créditos", "fecha de inicio", "fecha de finalización", "nombre de usuario", "flash"]
 
 def normalize_columns(columns):
     return [str(col).strip().lstrip('\ufeff').strip().lower() for col in columns]
@@ -109,6 +111,8 @@ def classify_excel_file(file_path):
             return "sms_masivian", present_headers
         elif all(col in present_headers for col in COLUMNS_IVR_IPCOM):
             return "ivr_ipcom", present_headers
+        elif all(col in present_headers for col in COLUMNS_SMS_API):
+            return "sms_api", present_headers
 
         return "unknown", present_headers
 
@@ -188,6 +192,39 @@ def process_sms_saem(file_path, present_headers):
             return df
     else:
         return df
+
+def process_sms_api(file_path, present_headers):
+    print(f"📱 Procesando SMS API: '{file_path}'")
+    if os.path.splitext(file_path)[1].lower() == '.csv':
+        df = _read_and_normalize_csv_data(file_path)
+    else:
+        df = _read_and_normalize_excel_data(file_path)
+    creation_column = next(
+        (column for column in ('fecha de creación', 'fecha de creacion') if column in df.columns),
+        None
+    )
+    required_columns = [creation_column, 'nombre de usuario', 'registros', 'tipo servicio']
+    if creation_column is None or not all(column in df.columns for column in required_columns):
+        missing_columns = [
+            column for column in required_columns
+            if column is None or column not in df.columns
+        ]
+        raise ValueError(f"Faltan columnas requeridas en el archivo SMS API: {missing_columns}")
+
+    processed_df = df.rename(columns={
+        creation_column: 'fecha_movimiento',
+        'nombre de usuario': 'agrupador_campana_usuario',
+        'registros': 'valor_movimiento',
+        'tipo servicio': 'source_file_type'
+    })[
+        ['fecha_movimiento', 'agrupador_campana_usuario', 'valor_movimiento', 'source_file_type']
+    ].copy()
+    processed_df['fecha_movimiento'] = pd.to_datetime(
+        processed_df['fecha_movimiento'],
+        errors='coerce'
+    ).dt.date
+    processed_df['source_file_type'] = 'SMS_SAEM_AGGREGATED'
+    return processed_df
 
 def process_ivr_saem(file_path, present_headers):
     print(f"📞 Procesando IVR SAEM: '{file_path}'")
@@ -474,9 +511,19 @@ def save_combined_data_to_single_excel_sheet(dataframes_prices, dataframe_regist
 
     processed_and_renamed_dfs = []
     found_types = set()
+    output_columns = [
+        'fecha_movimiento',
+        'agrupador_campana_usuario',
+        'valor_movimiento',
+        'source_file_type'
+    ]
 
     for df in dataframes_prices:
         if df is not None and not df.empty:
+            if df.columns.tolist() == output_columns:
+                processed_and_renamed_dfs.append(df.copy())
+                continue
+
             if 'source_file_type' in df.columns:
                 current_source_type = df['source_file_type'].iloc[0]
                 if current_source_type in desired_aggregated_types:
@@ -519,23 +566,25 @@ def save_combined_data_to_single_excel_sheet(dataframes_prices, dataframe_regist
 
     if 'agrupador_campana_usuario' in combined_df.columns:
         combined_df['agrupador_lower'] = combined_df['agrupador_campana_usuario'].astype(str).str.lower()
+        aggregated_mask = combined_df['source_file_type'].isin(desired_aggregated_types)
         
-        combined_df.loc[combined_df['agrupador_lower'].str.contains('claro', na=False), 'agrupador_campana_usuario'] = 'CLARO'
+        combined_df.loc[aggregated_mask & combined_df['agrupador_lower'].str.contains('claro', na=False), 'agrupador_campana_usuario'] = 'CLARO'
         
         combined_df.loc[
+            aggregated_mask &
             (combined_df['agrupador_lower'].str.contains('recupera', na=False)) &
             (combined_df['source_file_type'] == 'SMS_SAEM_AGGREGATED'),
             'agrupador_campana_usuario'
         ] = 'CLARO'
 
-        combined_df.loc[combined_df['agrupador_lower'].str.contains('chevrolet|gm|insoluto', na=False), 'agrupador_campana_usuario'] = 'GMAC'
-        combined_df.loc[combined_df['agrupador_lower'].str.contains('qnt', na=False), 'agrupador_campana_usuario'] = 'QNT'
-        combined_df.loc[combined_df['agrupador_lower'].str.contains('dinero', na=False), 'agrupador_campana_usuario'] = 'YA DINERO'
-        combined_df.loc[combined_df['agrupador_lower'].str.contains('pash|credito', na=False), 'agrupador_campana_usuario'] = 'PASH'
-        combined_df.loc[combined_df['agrupador_lower'].str.contains('puntored', na=False), 'agrupador_campana_usuario'] = 'PUNTORED'
-        combined_df.loc[combined_df['agrupador_lower'].str.contains('habi', na=False), 'agrupador_campana_usuario'] = 'HABI'
-        combined_df.loc[combined_df['agrupador_lower'].str.contains('crediveci', na=False), 'agrupador_campana_usuario'] = 'CREDIVECI'
-        combined_df.loc[combined_df['agrupador_lower'].str.contains('payjoy', na=False), 'agrupador_campana_usuario'] = 'PAYJOY'
+        combined_df.loc[aggregated_mask & combined_df['agrupador_lower'].str.contains('chevrolet|gm|insoluto', na=False), 'agrupador_campana_usuario'] = 'GMAC'
+        combined_df.loc[aggregated_mask & combined_df['agrupador_lower'].str.contains('qnt', na=False), 'agrupador_campana_usuario'] = 'QNT'
+        combined_df.loc[aggregated_mask & combined_df['agrupador_lower'].str.contains('dinero', na=False), 'agrupador_campana_usuario'] = 'YA DINERO'
+        combined_df.loc[aggregated_mask & combined_df['agrupador_lower'].str.contains('pash|credito', na=False), 'agrupador_campana_usuario'] = 'PASH'
+        combined_df.loc[aggregated_mask & combined_df['agrupador_lower'].str.contains('puntored', na=False), 'agrupador_campana_usuario'] = 'PUNTORED'
+        combined_df.loc[aggregated_mask & combined_df['agrupador_lower'].str.contains('habi', na=False), 'agrupador_campana_usuario'] = 'HABI'
+        combined_df.loc[aggregated_mask & combined_df['agrupador_lower'].str.contains('crediveci', na=False), 'agrupador_campana_usuario'] = 'CREDIVECI'
+        combined_df.loc[aggregated_mask & combined_df['agrupador_lower'].str.contains('payjoy', na=False), 'agrupador_campana_usuario'] = 'PAYJOY'
 
         combined_df.drop(columns=['agrupador_lower'], inplace=True)
 
@@ -545,7 +594,8 @@ def save_combined_data_to_single_excel_sheet(dataframes_prices, dataframe_regist
     try:
         with pd.ExcelWriter(output_filepath, engine='openpyxl') as writer:
             combined_df.to_excel(writer, sheet_name='Data Facturada', index=False)
-            dataframe_registers.to_excel(writer, sheet_name='Data Campana', index=False)
+            registers_df = dataframe_registers if dataframe_registers is not None else pd.DataFrame()
+            registers_df.to_excel(writer, sheet_name='Data Campana', index=False)
         
         print(f"✅ Archivo guardado: '{output_filepath}'")
         print(f"   📊 'Data Facturada': {len(combined_df):,} filas")
@@ -577,6 +627,8 @@ def process_excel_files_in_folder(input_folder, output_folder):
 
             if file_type == "sms_saem":
                 processed_data = process_sms_saem(file_path, present_headers)
+            elif file_type == "sms_api":
+                processed_data = process_sms_api(file_path, present_headers)
             elif file_type == "ivr_saem":
                 processed_data = process_ivr_saem(file_path, present_headers)
             elif file_type == "ivr_ipcom":
