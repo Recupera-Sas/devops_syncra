@@ -146,7 +146,10 @@ def IVR_Process (Data_, Directory_to_Save, partitions, filter_brands, filter_ori
     Data_ = Data_.withColumn(
         "Mod_init_cta", 
         when((col("descuento") == "0%") | (col("descuento").isNull()) | (col("descuento") == "N/A"), col("Mod_init_cta"))
-        .otherwise(col("Mod_init_cta") * (1 - col("descuento") / 100)))
+        .otherwise(
+            col("Mod_init_cta") *
+            (1 - regexp_replace(trim(col("descuento")), "%$", "").cast("double") / 100)
+        ))
     
     Data_ = Data_.withColumn(
         "descuento", 
