@@ -222,11 +222,6 @@ def WiseBot(RDD, Type_Proccess):
     RDD = RDD.withColumn("nombrecompleto", concat_ws(" ", col("nombrecompleto")))
     RDD = RDD.withColumn("APELLIDO COMPLETO", concat_ws(" ", col("APELLIDO COMPLETO")))
     
-    RDD = RDD.withColumn(
-        "Mod_init_cta", 
-        when((col("descuento") == "0%") | (col("descuento").isNull()) | (col("descuento") == "N/A"), col("Mod_init_cta"))
-        .otherwise(col("Mod_init_cta") * (1 - col("descuento") / 100)))
-    
     Price_Col = "Mod_init_cta"     
 
     RDD = RDD.withColumn("cuenta", col("cuenta").cast("string"))
@@ -332,11 +327,6 @@ def Atria(RDD, Type_Proccess):
     
     RDD = RDD.withColumn("nombrecompleto", concat_ws(" ", col("nombrecompleto")))
     RDD = RDD.withColumn("APELLIDO COMPLETO", concat_ws(" ", col("APELLIDO COMPLETO")))
-    
-    RDD = RDD.withColumn(
-        "Mod_init_cta", 
-        when((col("descuento") == "0%") | (col("descuento").isNull()) | (col("descuento") == "N/A"), col("Mod_init_cta"))
-        .otherwise(col("Mod_init_cta") * (1 - col("descuento") / 100)))
     
     Price_Col = "Mod_init_cta"     
 
@@ -595,10 +585,16 @@ def BOT_Process (Data_, Wallet_Brand, Origins_Filter, Directory_to_Save, Partiti
                              .when(length(col("Name_3")) > 2, col("Name_3"))
                              .otherwise(col("Name_1")))
     
-    Data_ = Data_.withColumn(
-        "Mod_init_cta", 
-        when((col("descuento") == "0%") | (col("descuento").isNull()) | (col("descuento") == "N/A"), col("Mod_init_cta"))
-        .otherwise(col("Mod_init_cta") * (1 - col("descuento") / 100)))
+    if Type_Proccess in ("WiseBot", "Atria"):
+        Data_ = Data_.withColumn("Mod_init_cta", col("valor_descuento").cast("double"))
+    else:
+        Data_ = Data_.withColumn(
+            "Mod_init_cta",
+            when(
+                (col("descuento") == "0%") | (col("descuento").isNull()) | (col("descuento") == "N/A"),
+                col("Mod_init_cta")
+            ).otherwise(col("Mod_init_cta") * (1 - col("descuento") / 100))
+        )
     
     Data_ = Data_.filter(col("marca").isin(Wallet_Brand))
     Data_ = Data_.filter(col("origen").isin(Origins_Filter))
